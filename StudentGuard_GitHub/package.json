@@ -1,0 +1,9 @@
+{
+  "name": "studentguard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StudentGuard — Student Dropout Prediction & Early Warning Analytics Dashboard (Flask + Scikit-learn)",
+  "scripts": {
+    "start": "python app.py"
+  }
+}

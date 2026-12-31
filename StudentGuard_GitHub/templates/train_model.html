@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block page_title %}Train ML Model{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <!-- Prototype Dataset Disclaimer -->
+  <div class="disclaimer">
+    <i data-lucide="alert-triangle"></i>
+    <div>
+      <strong>Prototype Dataset Disclaimer:</strong> This application uses a prototype dataset from a Spanish university (hashed/anonymized). It is intended for demonstration purposes only and has NOT been validated for Indian college students or any specific institution.
+    </div>
+  </div>
+
+  <!-- Training Results Notification -->
+  {% if results %}
+  <div class="alert alert-success flex-between flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="icon-lg"></i>
+      <div>
+        <strong style="color: #6EE7B7;">Training Complete</strong><br>
+        Best model (<strong>{{ results.best_model_name }}</strong>) saved successfully!
+      </div>
+    </div>
+    <a href="/predict" class="btn btn-primary btn-sm">
+      <i data-lucide="activity" class="icon-xs"></i>
+      <span>Test with Prediction</span>
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- Current Active Model Card -->
+  {% if model_info %}
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="cpu"></i>
+        <span>Current Active Model</span>
+      </div>
+      <span class="badge badge-success">
+        <i data-lucide="check"></i> Ready for Inference
+      </span>
+    </div>
+
+    <div class="card-body">
+      <div class="flex-between flex-wrap gap-2 mb-3">
+        <div>
+          <h3 style="margin: 0; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; color: var(--text-primary);">{{ model_info.algorithm }}</h3>
+          <div class="text-muted flex items-center gap-1" style="font-size: 0.83rem; margin-top: 4px;">
+            <i data-lucide="clock" class="icon-xs"></i>
+            <span>Trained on: <strong>{{ model_info.trained_at or 'Recently' }}</strong></span>
+          </div>
+        </div>
+        {% if model_info.model_path %}
+        <div class="text-muted flex items-center gap-1" style="font-size: 0.8rem;">
+          <i data-lucide="folder" class="icon-xs"></i>
+          <code>{{ model_info.model_path }}</code>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="grid-auto">
+        <div class="metric-tile">
+          <div class="metric-tile-label">Accuracy</div>
+          <div class="metric-tile-value text-accent">{{ "%.4f"|format(model_info.accuracy) if model_info.accuracy is not none else '—' }}</div>
+          <div class="metric-tile-sub">{% if model_info.accuracy is not none %}{{ "%.2f"|format(model_info.accuracy * 100) }}%{% else %}—{% endif %}</div>
+        </div>
+
+        <div class="metric-tile">
+          <div class="metric-tile-label">Precision</div>
+          <div class="metric-tile-value text-success">{{ "%.4f"|format(model_info.precision_score) if model_info.precision_score is not none else '—' }}</div>
+          <div class="metric-tile-sub">{% if model_info.precision_score is not none %}{{ "%.2f"|format(model_info.precision_score * 100) }}%{% else %}—{% endif %}</div>
+        </div>
+
+        <div class="metric-tile">
+          <div class="metric-tile-label">Recall</div>
+          <div class="metric-tile-value text-warning">{{ "%.4f"|format(model_info.recall) if model_info.recall is not none else '—' }}</div>
+          <div class="metric-tile-sub">{% if model_info.recall is not none %}{{ "%.2f"|format(model_info.recall * 100) }}%{% else %}—{% endif %}</div>
+        </div>
+
+        <div class="metric-tile">
+          <div class="metric-tile-label">F1-Score</div>
+          <div class="metric-tile-value">{{ "%.4f"|format(model_info.f1) if model_info.f1 is not none else '—' }}</div>
+          <div class="metric-tile-sub">{% if model_info.f1 is not none %}{{ "%.2f"|format(model_info.f1 * 100) }}%{% else %}—{% endif %}</div>
+        </div>
+
+        <div class="metric-tile">
+          <div class="metric-tile-label">ROC-AUC</div>
+          <div class="metric-tile-value">{{ "%.4f"|format(model_info.roc_auc) if model_info.roc_auc is not none else 'N/A' }}</div>
+          <div class="metric-tile-sub">Area under curve</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Train New Model Card -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="brain-circuit"></i>
+        <span>Train &amp; Compare ML Models</span>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <p style="color: var(--text-secondary); margin: 0 0 20px;">
+        Train ML models on the dataset. Compares Logistic Regression, Decision Tree, and Random Forest automatically using stratified validation.
+      </p>
+
+      <div class="subpanel mb-3">
+        <div class="flex items-center gap-1 mb-1" style="font-size: 0.82rem; font-weight: 600; color: var(--text-primary);">
+          <i data-lucide="database" class="icon-xs text-accent"></i>
+          <span>Dataset Specifications</span>
+        </div>
+        <div class="grid-2 text-muted" style="font-size: 0.83rem; gap: 10px;">
+          <div>Path: <code>{{ dataset_path }}</code></div>
+          <div>Volume: 153,121 records (~20,264 unique students)</div>
+          <div>Split: 80% Stratified Training / 20% Testing</div>
+          <div>Target: <code>abandono_hash</code> (Class A = Dropout, Class B = Non-Dropout)</div>
+        </div>
+      </div>
+
+      <form method="POST" action="/train" id="trainForm" onsubmit="handleTrainSubmit()">
+        <div class="alert alert-info mb-3">
+          <i data-lucide="info"></i>
+          <div><strong>Note:</strong> Training may take a few minutes as it fits, evaluates, and compares multiple machine learning algorithms on the preprocessed dataset.</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" id="trainSubmitBtn">
+          <i data-lucide="play" class="icon-sm"></i>
+          <span>Train Models Now</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Results Section -->
+  {% if results and results.models %}
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="scale"></i>
+        <span>Model Comparison &amp; Benchmarks</span>
+      </div>
+      <span class="badge badge-info">Evaluated on Test Split</span>
+    </div>
+
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Accuracy</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1-Score</th>
+              <th>ROC-AUC</th>
+              <th style="text-align: center;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in results.models %}
+            {% set is_best = (results.best_model_index == loop.index0) %}
+            <tr {% if is_best %}class="row-best"{% endif %}>
+              <td style="font-weight: 600; color: var(--text-primary);">
+                <div class="flex items-center gap-1">
+                  {% if is_best %}
+                  <i data-lucide="trophy" class="icon-sm text-accent"></i>
+                  {% endif %}
+                  <span>{{ m.name }}</span>
+                </div>
+              </td>
+              <td>{{ "%.4f"|format(m.accuracy) }}</td>
+              <td>{{ "%.4f"|format(m.precision) }}</td>
+              <td>{{ "%.4f"|format(m.recall) }}</td>
+              <td>{{ "%.4f"|format(m.f1) }}</td>
+              <td>{{ "%.4f"|format(m.roc_auc) if m.roc_auc is not none else 'N/A' }}</td>
+              <td style="text-align: center;">
+                {% if is_best %}
+                <span class="badge badge-accent"><i data-lucide="star"></i> Selected Best</span>
+                {% else %}
+                <span class="badge badge-secondary">Evaluated</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confusion Matrices -->
+  <div class="card mb-0">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="grid-2x2"></i>
+        <span>Confusion Matrices by Algorithm</span>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="grid-3">
+        {% for m in results.models %}
+        {% set is_best = (results.best_model_index == loop.index0) %}
+        <div class="subpanel" {% if is_best %}style="border-color: var(--accent-border-hover); background: rgba(249, 115, 22, 0.04);"{% endif %}>
+          <div class="flex-between mb-2">
+            <h4 style="margin: 0; font-size: 0.98rem; font-weight: 600; color: var(--text-primary);">{{ m.name }}</h4>
+            {% if is_best %}
+            <span class="badge badge-accent">Best</span>
+            {% endif %}
+          </div>
+
+          {% if m.confusion_matrix and m.confusion_matrix|length >= 2 %}
+          <div class="table-responsive">
+            <table class="cm-table">
+              <thead>
+                <tr>
+                  <th class="cm-axis" style="font-size: 0.7rem;">Actual \ Pred</th>
+                  <th class="cm-axis">Dropout</th>
+                  <th class="cm-axis">Non-Drop</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th class="cm-axis">Dropout</th>
+                  <td class="cm-cell cm-cell-good">
+                    <div class="cm-val">{{ m.confusion_matrix[0][0] }}</div>
+                    <div class="cm-lbl">TP</div>
+                  </td>
+                  <td class="cm-cell cm-cell-bad">
+                    <div class="cm-val">{{ m.confusion_matrix[0][1] }}</div>
+                    <div class="cm-lbl">FN</div>
+                  </td>
+                </tr>
+                <tr>
+                  <th class="cm-axis">Non-Drop</th>
+                  <td class="cm-cell cm-cell-bad">
+                    <div class="cm-val">{{ m.confusion_matrix[1][0] }}</div>
+                    <div class="cm-lbl">FP</div>
+                  </td>
+                  <td class="cm-cell cm-cell-good">
+                    <div class="cm-val">{{ m.confusion_matrix[1][1] }}</div>
+                    <div class="cm-lbl">TN</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-center text-muted" style="padding: 20px 0; margin: 0;">Confusion matrix data not available.</p>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+function handleTrainSubmit() {
+  var btn = document.getElementById('trainSubmitBtn');
+  btn.disabled = true;
+  btn.classList.add('disabled');
+  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Training in progress (may take a few minutes)...</span>';
+  return true;
+}
+</script>
+{% endblock %}

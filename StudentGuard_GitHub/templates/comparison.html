@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+
+{% block title %}Class A vs Class B Comparison — StudentGuard{% endblock %}
+{% block page_title %}Class A vs Class B Comparison{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <h1>Classification Cohort Analysis: Class A vs Class B</h1>
+      <p>Exploration of dataset target distributions and machine learning binary classification performance metrics.</p>
+    </div>
+  </div>
+
+  <!-- Target Variable Clarification Banner -->
+  <div class="disclaimer">
+    <i data-lucide="info"></i>
+    <div>
+      <strong style="color: var(--text-primary); display: block; margin-bottom: 3px;">Target Variable Clarification</strong>
+      <strong>In the dataset: Class A represents Dropout students, Class B represents Non-Dropout students.</strong>
+      These are machine learning classification labels, not college sections or departments.
+    </div>
+  </div>
+
+  <!-- Class Distribution Header -->
+  <div class="section-header">
+    <h2 class="section-title">
+      <i data-lucide="pie-chart"></i>
+      <span>Cohort Distribution (Total: {{ class_dist.total }} {{ 'Records' if class_dist.is_record_level else 'Students' }}{% if class_dist.is_record_level %}, {{ class_dist.unique_students }} Unique Students{% endif %})</span>
+    </h2>
+    <span class="badge badge-info">Ground Truth Dataset</span>
+  </div>
+
+  <!-- Side-by-Side Class Cards -->
+  <div class="grid-2 mb-3">
+    <!-- Class A Card -->
+    <div class="card mb-0" style="border-color: var(--accent-border);">
+      <div class="card-body">
+        <div class="flex-between mb-2">
+          <div>
+            <span class="badge badge-accent mb-1">Class A</span>
+            <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); margin: 4px 0 0;">Dropout Cohort</h3>
+          </div>
+          <div class="stat-icon" style="width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-light);">
+            <i data-lucide="user-x"></i>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 mb-2" style="align-items: baseline;">
+          <span class="tabular" style="font-size: 2.3rem; font-weight: 700; letter-spacing: -0.03em; color: var(--accent-light);">{{ class_dist.class_a_count }}</span>
+          <span class="tabular text-muted" style="font-size: 1.15rem; font-weight: 600;">({{ class_dist.class_a_pct }}%)</span>
+        </div>
+        <div class="subpanel" style="padding: 12px 14px;">
+          <p class="text-muted" style="margin: 0; font-size: 0.84rem; line-height: 1.5;">
+            Students who prematurely discontinued degree completion or did not re-enrol in subsequent terms (<code>abandono_hash = 'A'</code>).
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Class B Card -->
+    <div class="card mb-0">
+      <div class="card-body">
+        <div class="flex-between mb-2">
+          <div>
+            <span class="badge badge-success mb-1">Class B</span>
+            <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); margin: 4px 0 0;">Non-Dropout Cohort</h3>
+          </div>
+          <div class="stat-icon" style="width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--success-soft); border: 1px solid var(--success-border); color: var(--success);">
+            <i data-lucide="user-check"></i>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 mb-2" style="align-items: baseline;">
+          <span class="tabular" style="font-size: 2.3rem; font-weight: 700; letter-spacing: -0.03em; color: #6EE7B7;">{{ class_dist.class_b_count }}</span>
+          <span class="tabular text-muted" style="font-size: 1.15rem; font-weight: 600;">({{ class_dist.class_b_pct }}%)</span>
+        </div>
+        <div class="subpanel" style="padding: 12px 14px;">
+          <p class="text-muted" style="margin: 0; font-size: 0.84rem; line-height: 1.5;">
+            Students who remained actively enrolled, completed program coursework, or graduated successfully (<code>abandono_hash = 'B'</code>).
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Distribution Chart Card -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="donut"></i>
+        <span>Class Imbalance &amp; Proportion Analysis</span>
+      </div>
+      <span class="text-muted" style="font-size: 0.82rem; font-weight: 400;">Dataset Ratio</span>
+    </div>
+    <div class="card-body flex-center flex-wrap gap-3" style="justify-content: space-around;">
+      <div class="chart-container-doughnut">
+        <canvas id="classDistChart"></canvas>
+      </div>
+      <div style="max-width: 440px;">
+        <h4 style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin-bottom: 10px;">Understanding Class Distribution</h4>
+        <p class="text-muted" style="font-size: 0.88rem; line-height: 1.6; margin-bottom: 16px;">
+          Student retention datasets commonly reflect imbalance between persistent learners and dropouts. The ML pipeline applies stratified sampling to preserve equal class proportions during train/test evaluation.
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="info-tile featured flex-between">
+            <span style="font-size: 0.86rem; font-weight: 600; color: var(--accent-light);">Class A (Dropout)</span>
+            <span class="tabular" style="font-weight: 600; color: var(--text-primary);">{{ class_dist.class_a_count }} ({{ class_dist.class_a_pct }}%)</span>
+          </div>
+          <div class="info-tile flex-between">
+            <span style="font-size: 0.86rem; font-weight: 600; color: #6EE7B7;">Class B (Non-Dropout)</span>
+            <span class="tabular" style="font-weight: 600; color: var(--text-primary);">{{ class_dist.class_b_count }} ({{ class_dist.class_b_pct }}%)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Model Metrics & Evaluation Section -->
+  {% if model_metrics %}
+  <div class="section-header mt-3">
+    <div>
+      <h2 class="section-title">
+        <i data-lucide="gauge"></i>
+        <span>Model Classification Performance</span>
+      </h2>
+      <div class="text-muted" style="font-size: 0.84rem; margin-top: 4px;">
+        Active Algorithm: <strong>{{ model_info.algorithm if model_info and model_info.algorithm else 'Trained Classifier' }}</strong>
+      </div>
+    </div>
+    {% if model_info and model_info.trained_at %}
+    <span class="badge badge-info">
+      <i data-lucide="clock"></i> Trained: {{ model_info.trained_at }}
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="grid-2">
+    <!-- Evaluation Metrics Table -->
+    <div class="card mb-0">
+      <div class="card-header">
+        <div class="card-header-title">
+          <i data-lucide="bar-chart-2"></i>
+          <span>Evaluation Metrics</span>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <table class="data-table">
+          <tbody>
+            <tr>
+              <td style="font-weight: 600; color: var(--text-primary);">Accuracy</td>
+              <td class="text-right mono" style="font-weight: 700; color: var(--text-primary);">
+                {{ "%.4f"|format(model_metrics.accuracy) }}
+                <span class="text-muted" style="font-family: inherit; font-weight: 400; font-size: 0.8rem; margin-left: 6px;">({{ "%.2f"|format(model_metrics.accuracy * 100) }}%)</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-weight: 600; color: var(--text-primary);">Precision</td>
+              <td class="text-right mono" style="font-weight: 700; color: var(--text-primary);">
+                {% set prec_val = model_metrics.precision if model_metrics.precision is defined else model_metrics.precision_score %}
+                {{ "%.4f"|format(prec_val) }}
+                <span class="text-muted" style="font-family: inherit; font-weight: 400; font-size: 0.8rem; margin-left: 6px;">({{ "%.2f"|format(prec_val * 100) }}%)</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-weight: 600; color: var(--text-primary);">Recall (Sensitivity)</td>
+              <td class="text-right mono" style="font-weight: 700; color: var(--text-primary);">
+                {{ "%.4f"|format(model_metrics.recall) }}
+                <span class="text-muted" style="font-family: inherit; font-weight: 400; font-size: 0.8rem; margin-left: 6px;">({{ "%.2f"|format(model_metrics.recall * 100) }}%)</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-weight: 600; color: var(--text-primary);">F1-Score</td>
+              <td class="text-right mono" style="font-weight: 700; color: var(--accent-light);">
+                {{ "%.4f"|format(model_metrics.f1) }}
+                <span class="text-muted" style="font-family: inherit; font-weight: 400; font-size: 0.8rem; margin-left: 6px;">({{ "%.2f"|format(model_metrics.f1 * 100) }}%)</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-weight: 600; color: var(--text-primary);">ROC-AUC</td>
+              <td class="text-right mono" style="font-weight: 700; color: var(--text-primary);">
+                {{ "%.4f"|format(model_metrics.roc_auc) }}
+                <span class="text-muted" style="font-family: inherit; font-weight: 400; font-size: 0.8rem; margin-left: 6px;">({{ "%.2f"|format(model_metrics.roc_auc * 100) }}%)</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Confusion Matrix Card -->
+    <div class="card mb-0">
+      <div class="card-header">
+        <div class="card-header-title">
+          <i data-lucide="grid-2x2"></i>
+          <span>Confusion Matrix (2×2)</span>
+        </div>
+        <span class="badge badge-info">Validation Cohort</span>
+      </div>
+
+      <div class="card-body">
+        {% if model_metrics.confusion_matrix %}
+        <div class="table-responsive mb-2">
+          <table class="cm-table">
+            <thead>
+              <tr>
+                <th style="width: 112px;"></th>
+                <th class="cm-axis">Predicted Dropout <small>(Class A)</small></th>
+                <th class="cm-axis">Predicted Non-Dropout <small>(Class B)</small></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th class="cm-axis" style="text-align: left;">Actual Dropout <small>(Class A)</small></th>
+                <td class="cm-cell cm-cell-good">
+                  <div class="cm-val">{{ model_metrics.confusion_matrix[0][0] }}</div>
+                  <div class="cm-lbl">Correct Detection</div>
+                </td>
+                <td class="cm-cell cm-cell-bad">
+                  <div class="cm-val">{{ model_metrics.confusion_matrix[0][1] }}</div>
+                  <div class="cm-lbl">Missed Dropout</div>
+                </td>
+              </tr>
+              <tr>
+                <th class="cm-axis" style="text-align: left;">Actual Non-Dropout <small>(Class B)</small></th>
+                <td class="cm-cell cm-cell-bad">
+                  <div class="cm-val">{{ model_metrics.confusion_matrix[1][0] }}</div>
+                  <div class="cm-lbl">False Alarm</div>
+                </td>
+                <td class="cm-cell cm-cell-good">
+                  <div class="cm-val">{{ model_metrics.confusion_matrix[1][1] }}</div>
+                  <div class="cm-lbl">Correct Detection</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-muted flex items-center gap-1" style="margin: 0; font-size: 0.82rem;">
+          <i data-lucide="check-circle-2" class="icon-xs text-success"></i>
+          <span>Green diagonal cells indicate correct predictions on held-out test data.</span>
+        </p>
+        {% else %}
+        <div class="empty-state" style="padding: 28px 16px;">
+          <div class="empty-state-icon">
+            <i data-lucide="grid-2x2" class="icon-lg"></i>
+          </div>
+          <h4>Confusion matrix unavailable</h4>
+          <p style="margin-bottom: 0;">Confusion matrix data not available for this model. Re-train once to persist the 2×2 matrix.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="alert alert-info flex-between flex-wrap gap-2 mt-3">
+    <div class="flex items-center gap-2">
+      <i data-lucide="brain-circuit" class="icon-lg"></i>
+      <div>
+        <strong style="color: var(--text-primary); display: block;">No ML Model Metrics Available</strong>
+        Train a model first to see classification performance metrics, ROC-AUC, and the confusion matrix.
+      </div>
+    </div>
+    <a href="{{ url_for('train') }}" class="btn btn-primary btn-sm">
+      <span>Go to Model Training</span>
+      <i data-lucide="arrow-right" class="icon-xs"></i>
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const chartCanvas = document.getElementById('classDistChart');
+  if (chartCanvas && typeof Chart !== 'undefined') {
+    new Chart(chartCanvas, {
+      type: 'doughnut',
+      data: {
+        labels: ['Class A (Dropout)', 'Class B (Non-Dropout)'],
+        datasets: [{
+          data: [{{ class_dist.class_a_count }}, {{ class_dist.class_b_count }}],
+          backgroundColor: ['#F97316', '#3F3F46'],
+          hoverBackgroundColor: ['#FB923C', '#52525B'],
+          borderWidth: 2,
+          borderColor: '#0b0b0e',
+          hoverOffset: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '72%',
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              usePointStyle: true,
+              boxWidth: 8,
+              padding: 16,
+              color: 'rgba(245, 245, 247, 0.74)'
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                const total = {{ class_dist.total }};
+                const val = context.raw || 0;
+                const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                const unitLabel = '{{ "records" if class_dist.is_record_level else "students" }}';
+                return ` ${context.label}: ${val} ${unitLabel} (${pct}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

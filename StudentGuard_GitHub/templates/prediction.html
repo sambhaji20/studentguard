@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Student Prediction — StudentGuard{% endblock %}
+{% block page_title %}Student Prediction{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  {% if not model_ready %}
+  <!-- No Model Warning -->
+  <div class="alert alert-warning flex-between flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <i data-lucide="alert-triangle" class="icon-lg"></i>
+      <div>
+        <strong style="color: #FCD34D;">No Trained Model Found</strong><br>
+        Please train a machine learning model before making predictions.
+      </div>
+    </div>
+    <a href="{{ url_for('train') }}" class="btn btn-primary btn-sm">
+      <i data-lucide="brain-circuit" class="icon-xs"></i>
+      <span>Go to Train Model</span>
+    </a>
+  </div>
+
+  {% else %}
+  <!-- Prediction Form -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="activity"></i>
+        <span>Individual Student Prediction</span>
+      </div>
+      <span class="badge badge-success">
+        <i data-lucide="check-circle-2"></i> Model Ready
+      </span>
+    </div>
+
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('predict') }}">
+        <!-- Student Reference Fields -->
+        <div class="grid-2 mb-3">
+          <div class="form-group mb-0">
+            <label for="student_id">
+              <i data-lucide="id-card"></i>
+              <span>Student ID (optional)</span>
+            </label>
+            <input type="text" id="student_id" name="student_id" placeholder="e.g. STU001" class="form-control">
+          </div>
+          <div class="form-group mb-0">
+            <label for="student_name">
+              <i data-lucide="user"></i>
+              <span>Student Name (optional)</span>
+            </label>
+            <input type="text" id="student_name" name="student_name" placeholder="e.g. John Doe" class="form-control">
+          </div>
+        </div>
+
+        <div class="alert alert-info mb-3">
+          <i data-lucide="info"></i>
+          <div>
+            Enter feature values based on the trained model. Use <strong>0</strong> for unknown values. Feature names correspond to the columns used during model training.
+          </div>
+        </div>
+
+        <!-- Dynamic Feature Inputs -->
+        <div class="flex-between flex-wrap gap-1 mb-2">
+          <h3 class="section-title" style="font-size: 1rem;">
+            <i data-lucide="sliders"></i>
+            <span>Model Features</span>
+          </h3>
+          <span class="badge badge-accent">{{ features|length }} features</span>
+        </div>
+
+        <div class="grid-features">
+          {% for feature in features %}
+          <div class="form-group mb-0">
+            <label for="feat_{{ feature }}" style="font-size: 0.76rem; color: var(--text-muted);">
+              {{ feature.replace('_', ' ').title() }}
+            </label>
+            <input type="number" step="any" id="feat_{{ feature }}" name="{{ feature }}" value="0" class="form-control" style="padding: 9px 12px; font-size: 0.86rem;">
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="text-center mt-4">
+          <button type="submit" class="btn btn-primary btn-lg">
+            <i data-lucide="sparkles"></i>
+            <span>Predict Dropout Risk</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Feature Explanation -->
+  <div class="card mb-0">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="help-circle"></i>
+        <span>About the Features</span>
+      </div>
+    </div>
+    <div class="card-body" style="color: var(--text-secondary); font-size: 0.89rem;">
+      <p style="margin-bottom: 12px;">The features above are derived from the training dataset and represent student metrics such as:</p>
+      <ul style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 24px; padding-left: 18px; margin-bottom: 18px; color: var(--text-secondary);">
+        <li><strong>Credits enrolled/completed</strong> — Academic load and progress</li>
+        <li><strong>Rendimiento (performance)</strong> — Semester-wise performance ratios</li>
+        <li><strong>Platform events/visits</strong> — Online learning engagement</li>
+        <li><strong>WiFi days</strong> — Campus presence indicators</li>
+        <li><strong>Assignment/test submissions</strong> — Coursework engagement</li>
+        <li><strong>Admission year, course level</strong> — Demographic information</li>
+      </ul>
+      <div class="disclaimer mb-0">
+        <i data-lucide="alert-circle"></i>
+        <span>{{ dataset_disclaimer }}</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

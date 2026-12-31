@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}Admission & Data Management — StudentGuard{% endblock %}
+
+{% block page_title %}Admission &amp; Data Management{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <!-- Card 1: Student Admission Form -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="user-plus"></i>
+        <span>New Student Admission</span>
+      </div>
+      <span class="text-muted" style="font-size: 0.8rem;">Fields marked <span class="text-accent">*</span> are required</span>
+    </div>
+    <div class="card-body">
+      <form action="{{ url_for('admission') }}" method="POST">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="student_id">
+              Student ID <span class="text-accent">*</span>
+            </label>
+            <input type="text" id="student_id" name="student_id" placeholder="e.g. STU2024001" required>
+            <small class="form-text">Unique identification code or roll number</small>
+          </div>
+
+          <div class="form-group">
+            <label for="name">
+              Full Name <span class="text-accent">*</span>
+            </label>
+            <input type="text" id="name" name="name" placeholder="e.g. Alex Johnson" required>
+          </div>
+
+          <div class="form-group">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender">
+              <option value="" disabled selected>Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="dob">Date of Birth</label>
+            <input type="date" id="dob" name="dob">
+          </div>
+
+          <div class="form-group">
+            <label for="department">Department</label>
+            <select id="department" name="department">
+              <option value="" disabled selected>Select department</option>
+              {% if departments %}
+                {% for dept in departments %}
+                  <option value="{{ dept }}">{{ dept }}</option>
+                {% endfor %}
+              {% else %}
+                <option value="Computer Science">Computer Science</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Mechanical">Mechanical</option>
+                <option value="Civil">Civil</option>
+                <option value="Electrical">Electrical</option>
+                <option value="Information Technology">Information Technology</option>
+                <option value="Chemical">Chemical</option>
+                <option value="Biotechnology">Biotechnology</option>
+              {% endif %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="course">Course / Degree</label>
+            <select id="course" name="course">
+              <option value="" disabled selected>Select course</option>
+              {% if courses %}
+                {% for c in courses %}
+                  <option value="{{ c }}">{{ c }}</option>
+                {% endfor %}
+              {% else %}
+                <option value="B.Tech">B.Tech</option>
+                <option value="M.Tech">M.Tech</option>
+                <option value="B.Sc">B.Sc</option>
+                <option value="M.Sc">M.Sc</option>
+                <option value="BCA">BCA</option>
+                <option value="MCA">MCA</option>
+                <option value="B.Com">B.Com</option>
+                <option value="M.Com">M.Com</option>
+                <option value="BA">BA</option>
+                <option value="MA">MA</option>
+              {% endif %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="admission_year">Admission Year</label>
+            <input type="number" id="admission_year" name="admission_year" min="2000" max="2035" value="2024">
+          </div>
+
+          <div class="form-group">
+            <label for="semester">Current Semester</label>
+            <select id="semester" name="semester">
+              <option value="1" selected>Semester 1</option>
+              <option value="2">Semester 2</option>
+              <option value="3">Semester 3</option>
+              <option value="4">Semester 4</option>
+              <option value="5">Semester 5</option>
+              <option value="6">Semester 6</option>
+              <option value="7">Semester 7</option>
+              <option value="8">Semester 8</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" placeholder="student@university.edu">
+          </div>
+
+          <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" name="phone" placeholder="+1 555-0199">
+          </div>
+        </div>
+
+        <div class="mt-2">
+          <button type="submit" class="btn btn-primary btn-lg">
+            <i data-lucide="check-circle-2"></i>
+            <span>Register Student</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Card 2: Bulk Import Data -->
+  <div class="card mb-0">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="file-spreadsheet"></i>
+        <span>Import Student Records (CSV / Excel)</span>
+      </div>
+      <span class="badge badge-info">CSV / XLSX</span>
+    </div>
+    <div class="card-body">
+      <form action="{{ url_for('admission_import') }}" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="file">Choose CSV or Excel Spreadsheet (.csv, .xlsx)</label>
+          <div class="upload-zone">
+            <div class="upload-zone-icon">
+              <i data-lucide="upload-cloud" class="icon-lg"></i>
+            </div>
+            <input type="file" id="file" name="file" accept=".csv, .xlsx, .xls, .xlsm" required style="max-width: 380px; margin: 0 auto 10px; display: block;">
+            <small class="form-text">Supports .csv, .xlsx, .xls, .xlsm — maximum file size 10MB.</small>
+          </div>
+        </div>
+
+        <div class="alert alert-info mt-2">
+          <i data-lucide="info"></i>
+          <div>
+            <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">Expected Spreadsheet Columns</div>
+            <div style="font-size: 0.85rem; line-height: 1.8;">
+              Your file should include headers matching these field names:<br>
+              <code>student_id</code> <code>name</code> <code>gender</code> <code>dob</code> <code>department</code> <code>course</code> <code>admission_year</code> <code>semester</code> <code>email</code> <code>phone</code>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-2">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="upload"></i>
+            <span>Upload and Import Data</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

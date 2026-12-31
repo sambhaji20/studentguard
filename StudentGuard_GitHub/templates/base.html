@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}StudentGuard{% endblock %}</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Lucide Outline Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Application Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <!-- Floating Glass Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+    <div class="sidebar-brand">
+      <a href="{{ url_for('dashboard') }}">
+        <div class="brand-title">
+          <span class="brand-mark">
+            <i data-lucide="shield-check"></i>
+          </span>
+          <span>StudentGuard</span>
+        </div>
+        <div class="brand-tagline">Predict Early. Support Better.</div>
+      </a>
+    </div>
+
+    <ul class="sidebar-nav">
+      <li>
+        <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.path == '/dashboard' or request.path == '/' %}active{% endif %}">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admission') }}" class="nav-item {% if request.path.startswith('/admission') %}active{% endif %}">
+          <i data-lucide="user-plus"></i>
+          <span>Admission &amp; Data</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('students') }}" class="nav-item {% if request.path.startswith('/students') %}active{% endif %}">
+          <i data-lucide="users"></i>
+          <span>Student Management</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('train') }}" class="nav-item {% if request.path.startswith('/train') %}active{% endif %}">
+          <i data-lucide="brain-circuit"></i>
+          <span>Train ML Model</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('predict') }}" class="nav-item {% if request.path == '/predict' %}active{% endif %}">
+          <i data-lucide="activity"></i>
+          <span>Student Prediction</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('bulk_predict') }}" class="nav-item {% if request.path.startswith('/bulk-predict') %}active{% endif %}">
+          <i data-lucide="upload-cloud"></i>
+          <span>Bulk Prediction</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('reports') }}" class="nav-item {% if request.path.startswith('/reports') %}active{% endif %}">
+          <i data-lucide="file-bar-chart-2"></i>
+          <span>Reports &amp; Analytics</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('comparison') }}" class="nav-item {% if request.path.startswith('/comparison') %}active{% endif %}">
+          <i data-lucide="scale"></i>
+          <span>Class A vs B</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('forecast') }}" class="nav-item {% if request.path.startswith('/forecast') %}active{% endif %}">
+          <i data-lucide="trending-up"></i>
+          <span>Next Year Forecast</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('settings') }}" class="nav-item {% if request.path.startswith('/settings') %}active{% endif %}">
+          <i data-lucide="settings"></i>
+          <span>Settings</span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>Early Warning System</span>
+    </div>
+  </aside>
+
+  <!-- Floating Glass Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Toggle Sidebar">
+        <i data-lucide="menu"></i>
+      </button>
+      <h1 class="topbar-title">{% block page_title %}Dashboard{% endblock %}</h1>
+    </div>
+
+    <nav class="topbar-nav-pills" aria-label="Quick navigation">
+      <a href="{{ url_for('dashboard') }}" class="topbar-pill {% if request.path == '/dashboard' or request.path == '/' %}active{% endif %}">Overview</a>
+      <a href="{{ url_for('predict') }}" class="topbar-pill {% if request.path == '/predict' %}active{% endif %}">Predict</a>
+      <a href="{{ url_for('reports') }}" class="topbar-pill {% if request.path.startswith('/reports') %}active{% endif %}">Analytics</a>
+      <a href="{{ url_for('comparison') }}" class="topbar-pill {% if request.path.startswith('/comparison') %}active{% endif %}">Class A/B</a>
+      <a href="{{ url_for('settings') }}" class="topbar-pill {% if request.path.startswith('/settings') %}active{% endif %}">Settings</a>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="user-chip" title="Signed in as {{ session.get('username') or 'Admin' }}">
+        <span class="user-avatar">{{ ((session.get('username') or 'AD')[:2])|upper }}</span>
+        <span>{{ (session.get('username') or 'Admin')|title }}</span>
+      </div>
+      <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">
+        <i data-lucide="log-out" class="icon-sm"></i>
+        <span>Logout</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="content-area">
+    <div class="content-inner">
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-container">
+            {% for category, message in messages %}
+              {% set cat = 'danger' if category in ['error', 'danger'] else (category if category in ['success', 'warning', 'info'] else 'info') %}
+              <div class="alert alert-{{ cat }}">
+                <i data-lucide="{% if cat == 'success' %}check-circle-2{% elif cat == 'danger' %}alert-circle{% elif cat == 'warning' %}alert-triangle{% else %}info{% endif %}"></i>
+                <div>{{ message }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- Page Content -->
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <!-- Scripts -->
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/motions.js') }}"></script>
+  <script>
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+
+    function closeSidebar() {
+      if (sidebar) sidebar.classList.remove('open');
+      if (backdrop) backdrop.classList.remove('active');
+    }
+
+    if (sidebarToggle && sidebar) {
+      sidebarToggle.addEventListener('click', function () {
+        const willOpen = !sidebar.classList.contains('open');
+        sidebar.classList.toggle('open', willOpen);
+        if (backdrop) backdrop.classList.toggle('active', willOpen);
+      });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener('click', closeSidebar);
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeSidebar();
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

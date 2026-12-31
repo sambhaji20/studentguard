@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block page_title %}Student Management{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h2>Student Directory</h2>
+      <p>View, search, filter, and manage student enrollments and records.</p>
+    </div>
+    <a href="/admission" class="btn btn-primary">
+      <i data-lucide="user-plus" class="icon-sm"></i>
+      <span>Add Student</span>
+    </a>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <form method="GET" action="{{ url_for('students') }}" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
+      <div class="form-group mb-0" style="flex: 2; min-width: 220px;">
+        <label for="search">
+          <i data-lucide="search"></i>
+          <span>Search</span>
+        </label>
+        <input type="text" id="search" name="search" class="form-control" placeholder="Search by Student ID, Name..." value="{{ search if search else '' }}">
+      </div>
+
+      <div class="form-group mb-0" style="flex: 1.5; min-width: 180px;">
+        <label for="department">
+          <i data-lucide="building-2"></i>
+          <span>Department</span>
+        </label>
+        <select id="department" name="department" class="form-control">
+          <option value="">All Departments</option>
+          {% for dept in departments %}
+          <option value="{{ dept }}" {% if dept_filter == dept %}selected{% endif %}>{{ dept }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group mb-0" style="flex: 1; min-width: 140px;">
+        <label for="year">
+          <i data-lucide="calendar"></i>
+          <span>Admission Year</span>
+        </label>
+        <select id="year" name="year" class="form-control">
+          <option value="">All Years</option>
+          {% for yr in years %}
+          <option value="{{ yr }}" {% if year_filter|string == yr|string %}selected{% endif %}>{{ yr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="flex gap-1">
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="sliders-horizontal" class="icon-sm"></i>
+          <span>Filter</span>
+        </button>
+        {% if search or dept_filter or year_filter %}
+        <a href="{{ url_for('students') }}" class="btn btn-secondary" title="Reset Filters">
+          <i data-lucide="x" class="icon-sm"></i>
+          <span>Clear</span>
+        </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Students Table Card -->
+  <div class="card mb-0">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="users"></i>
+        <span>Showing {{ students|length }} students</span>
+        {% if search or dept_filter or year_filter %}
+        <span class="text-muted" style="font-size: 0.82rem; font-weight: 400;">(filtered)</span>
+        {% endif %}
+      </div>
+      {% if students %}
+      <span class="badge badge-accent">Total: {{ students|length }}</span>
+      {% endif %}
+    </div>
+
+    <div class="card-body p-0">
+      {% if students and students|length > 0 %}
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 52px;">#</th>
+              <th>Student ID</th>
+              <th>Name</th>
+              <th>Gender</th>
+              <th>Department</th>
+              <th>Course</th>
+              <th>Year</th>
+              <th>Status</th>
+              <th style="text-align: center; width: 150px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for student in students %}
+            <tr>
+              <td class="text-muted">{{ loop.index }}</td>
+              <td>
+                <a href="/students/{{ student.id }}" class="mono" style="font-weight: 600;">
+                  {{ student.student_id }}
+                </a>
+              </td>
+              <td style="font-weight: 500; color: var(--text-primary);">{{ student.name }}</td>
+              <td class="text-muted">{{ student.gender or '—' }}</td>
+              <td>{{ student.department or '—' }}</td>
+              <td>{{ student.course or '—' }}</td>
+              <td class="text-muted">{{ student.admission_year or '—' }}</td>
+              <td>
+                {% set st = student.status|lower if student.status else 'active' %}
+                {% if st == 'active' %}
+                <span class="badge badge-success">Active</span>
+                {% elif st == 'dropout' or st == 'dropped' %}
+                <span class="badge badge-danger">Dropout</span>
+                {% elif st == 'graduated' %}
+                <span class="badge badge-accent">Graduated</span>
+                {% else %}
+                <span class="badge badge-secondary">{{ student.status }}</span>
+                {% endif %}
+              </td>
+              <td style="text-align: center;">
+                <div class="flex-center gap-1">
+                  <a href="/students/{{ student.id }}" class="btn btn-sm btn-outline" title="View Profile">
+                    <i data-lucide="eye" class="icon-xs"></i>
+                    <span>View</span>
+                  </a>
+                  <form action="/students/{{ student.id }}/delete" method="POST" style="display: inline; margin: 0;" onsubmit="return confirm('Are you sure you want to delete student {{ student.name }} ({{ student.student_id }})? This action cannot be undone.');">
+                    <button type="submit" class="btn btn-sm btn-danger" title="Delete Student" aria-label="Delete Student">
+                      <i data-lucide="trash-2" class="icon-xs"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <i data-lucide="users" class="icon-lg"></i>
+        </div>
+        <h4>No students found</h4>
+        <p>
+          {% if search or dept_filter or year_filter %}
+          No student records match your current filter criteria. Try clearing or adjusting your search filters.
+          {% else %}
+          There are no student records currently enrolled in the system. Get started by registering a student.
+          {% endif %}
+        </p>
+        <div class="flex-center gap-1">
+          {% if search or dept_filter or year_filter %}
+          <a href="{{ url_for('students') }}" class="btn btn-secondary">
+            <i data-lucide="rotate-ccw" class="icon-sm"></i>
+            <span>Clear Filters</span>
+          </a>
+          {% endif %}
+          <a href="/admission" class="btn btn-primary">
+            <i data-lucide="user-plus" class="icon-sm"></i>
+            <span>Add New Student</span>
+          </a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

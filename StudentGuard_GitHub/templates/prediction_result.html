@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Prediction Result — StudentGuard{% endblock %}
+{% block page_title %}Prediction Result{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <!-- Back Link -->
+  <div class="mb-2">
+    <a href="{{ url_for('predict') }}" class="btn btn-secondary btn-sm">
+      <i data-lucide="arrow-left" class="icon-sm"></i>
+      <span>Back to Prediction</span>
+    </a>
+  </div>
+
+  <!-- Main Result Banner Card -->
+  <div class="card mb-3" style="border-color: {% if result.predicted_class == 'A' %}var(--danger-border){% else %}var(--success-border){% endif %};">
+    <div class="card-body text-center" style="padding: 38px 24px;">
+      <div style="width: 68px; height: 68px; margin: 0 auto 16px; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: {% if result.predicted_class == 'A' %}var(--danger-soft){% else %}var(--success-soft){% endif %}; border: 1px solid {% if result.predicted_class == 'A' %}var(--danger-border){% else %}var(--success-border){% endif %}; color: {% if result.predicted_class == 'A' %}var(--danger){% else %}var(--success){% endif %};">
+        <i data-lucide="{% if result.predicted_class == 'A' %}alert-triangle{% else %}check-circle-2{% endif %}" class="icon-xl"></i>
+      </div>
+      <h2 style="font-size: 1.6rem; font-weight: 700; letter-spacing: -0.025em; margin-bottom: 6px; color: {% if result.predicted_class == 'A' %}#FCA5A5{% else %}#6EE7B7{% endif %};">
+        Predicted: {{ result.class_label }}
+      </h2>
+      <p class="text-muted" style="margin-bottom: 18px;">
+        Class {{ result.predicted_class }}
+        {% if result.student_id and result.student_id != 'N/A' %}
+          · Student ID: <strong class="mono">{{ result.student_id }}</strong>
+        {% endif %}
+        {% if result.student_name and result.student_name != 'N/A' %}
+          ({{ result.student_name }})
+        {% endif %}
+      </p>
+
+      <span class="badge {% if result.risk_level == 'High' %}badge-danger{% elif result.risk_level == 'Medium' %}badge-warning{% else %}badge-success{% endif %}" style="font-size: 0.92rem; padding: 8px 20px;">
+        <i data-lucide="{% if result.risk_level == 'High' %}alert-circle{% elif result.risk_level == 'Medium' %}bell{% else %}shield-check{% endif %}" class="icon-sm"></i>
+        <span>{{ result.risk_level }} Risk</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Probability Cards -->
+  <div class="grid-2 mb-3">
+    <div class="card mb-0">
+      <div class="card-body text-center">
+        <div class="metric-tile-label text-danger mb-1">Dropout Probability</div>
+        <div style="font-size: 2.6rem; font-weight: 700; letter-spacing: -0.03em; color: #FCA5A5;" class="tabular">
+          {{ (result.dropout_probability * 100)|round(1) }}%
+        </div>
+        <div class="progress-track progress-track-lg mt-2">
+          <div class="progress-fill progress-fill-danger" style="width: {{ (result.dropout_probability * 100)|round(1) }}%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-0">
+      <div class="card-body text-center">
+        <div class="metric-tile-label text-success mb-1">Non-Dropout Probability</div>
+        <div style="font-size: 2.6rem; font-weight: 700; letter-spacing: -0.03em; color: #6EE7B7;" class="tabular">
+          {{ (result.non_dropout_probability * 100)|round(1) }}%
+        </div>
+        <div class="progress-track progress-track-lg mt-2">
+          <div class="progress-fill progress-fill-success" style="width: {{ (result.non_dropout_probability * 100)|round(1) }}%;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Contributing Features -->
+  {% if result.top_features and result.top_features|length > 0 %}
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="bar-chart-horizontal"></i>
+        <span>Top Contributing Features</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 18px;">
+        These features had the highest influence on the prediction outcome.
+      </p>
+      {% for feat_name, feat_importance in result.top_features %}
+      <div class="flex items-center gap-2 mb-1" style="flex-wrap: wrap;">
+        <div style="min-width: 190px; font-size: 0.84rem; font-weight: 500; color: var(--text-secondary);">
+          {{ feat_name.replace('_', ' ').title() }}
+        </div>
+        <div class="progress-track progress-track-xl" style="min-width: 140px;">
+          {% set max_imp = result.top_features[0][1] if result.top_features[0][1] > 0 else 1 %}
+          {% set bar_width = (feat_importance / max_imp * 100) %}
+          <div class="progress-fill" style="width: {{ bar_width|round(1) }}%;"></div>
+        </div>
+        <div class="mono text-muted" style="min-width: 58px; text-align: right; font-weight: 600;">
+          {{ feat_importance }}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Recommended Support Actions -->
+  {% if result.risk_level in ['High', 'Medium'] and suggestions %}
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="life-buoy"></i>
+        <span>Recommended Support Actions</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="alert alert-info mb-3">
+        <i data-lucide="info"></i>
+        <div>
+          These are <strong>recommended support actions</strong>, not confirmed reasons for dropout. Each student's situation is unique and requires individual assessment.
+        </div>
+      </div>
+
+      <div class="grid-2">
+        {% for suggestion in suggestions %}
+        <div class="suggestion-card">
+          <div class="suggestion-icon">{{ suggestion.icon }}</div>
+          <h4 style="font-size: 0.96rem; font-weight: 600; margin-bottom: 6px; color: var(--text-primary);">
+            {{ suggestion.title }}
+          </h4>
+          <p class="text-muted" style="font-size: 0.85rem; margin: 0; line-height: 1.55;">
+            {{ suggestion.desc }}
+          </p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Action Buttons -->
+  <div class="flex-center flex-wrap gap-2 mt-3">
+    <a href="{{ url_for('predict') }}" class="btn btn-primary">
+      <i data-lucide="rotate-ccw" class="icon-sm"></i>
+      <span>Predict Another Student</span>
+    </a>
+    <a href="{{ url_for('bulk_predict') }}" class="btn btn-outline">
+      <i data-lucide="upload-cloud" class="icon-sm"></i>
+      <span>Bulk Prediction</span>
+    </a>
+    <a href="{{ url_for('reports') }}" class="btn btn-secondary">
+      <i data-lucide="file-bar-chart-2" class="icon-sm"></i>
+      <span>View Reports</span>
+    </a>
+  </div>
+</div>
+{% endblock %}

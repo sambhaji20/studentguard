@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Reports & Analytics — StudentGuard{% endblock %}
+{% block page_title %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <h1>Institutional Reports &amp; Data Analytics</h1>
+      <p>Generate, review, and export institutional intelligence reports on student performance, departmental attrition, and intervention cohorts.</p>
+    </div>
+  </div>
+
+  <!-- Report Type Selection Card -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="filter"></i>
+        <span>Select Analytical Report</span>
+      </div>
+      <span class="text-muted" style="font-size: 0.82rem; font-weight: 400;">Click any category to generate data</span>
+    </div>
+
+    <div class="card-body">
+      <div class="report-grid">
+        {% for rt in report_types %}
+          {% if rt == 'dropout' %}
+            {% set label = 'Student Dropout Report' %}
+            {% set icon = 'user-x' %}
+          {% elif rt == 'department' %}
+            {% set label = 'Department-wise Report' %}
+            {% set icon = 'building-2' %}
+          {% elif rt == 'semester' %}
+            {% set label = 'Semester-wise Report' %}
+            {% set icon = 'layers' %}
+          {% elif rt == 'year' %}
+            {% set label = 'Year-wise Comparison' %}
+            {% set icon = 'calendar-range' %}
+          {% elif rt == 'high_risk' %}
+            {% set label = 'High-Risk Student Report' %}
+            {% set icon = 'alert-triangle' %}
+          {% else %}
+            {% set label = rt|replace('_', ' ')|title ~ ' Report' %}
+            {% set icon = 'file-text' %}
+          {% endif %}
+
+          {% set is_active = (report_type == rt) %}
+
+          <form action="{{ url_for('reports_generate') }}" method="POST" style="margin: 0;">
+            <input type="hidden" name="report_type" value="{{ rt }}">
+            <button type="submit" class="report-tile {% if is_active %}active{% endif %}">
+              <div class="flex-between" style="width: 100%;">
+                <span class="report-tile-icon">
+                  <i data-lucide="{{ icon }}"></i>
+                </span>
+                {% if is_active %}
+                <span class="badge badge-accent">Active</span>
+                {% endif %}
+              </div>
+              <div>
+                <div class="report-tile-title">{{ label }}</div>
+                <div class="report-tile-meta">Type: <code>{{ rt }}</code></div>
+              </div>
+            </button>
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Data Display Section -->
+  {% if report_data is not none %}
+  <div class="card mb-0">
+    <div class="card-header">
+      <div>
+        <div class="flex items-center gap-1 flex-wrap">
+          <h3 style="font-size: 1.12rem; font-weight: 600; margin: 0; color: var(--text-primary);">
+            {% if report_type == 'dropout' %}
+              Student Dropout Report
+            {% elif report_type == 'department' %}
+              Department-wise Analysis Report
+            {% elif report_type == 'semester' %}
+              Semester-wise Academic Report
+            {% elif report_type == 'year' %}
+              Year-wise Comparison Report
+            {% elif report_type == 'high_risk' %}
+              High-Risk Student Priority Report
+            {% else %}
+              {{ (report_type|replace('_', ' ')|title ~ ' Report') if report_type else 'Generated Report' }}
+            {% endif %}
+          </h3>
+          <span class="badge badge-accent">
+            {{ report_data.count if report_data is mapping else report_data|length }} Records
+          </span>
+        </div>
+        <div class="card-subtitle">Generated from institutional database queries and risk scores.</div>
+      </div>
+
+      {% if report_type %}
+      <a href="{{ url_for('download_report', report_type=report_type) }}" class="btn btn-primary btn-sm">
+        <i data-lucide="download" class="icon-xs"></i>
+        <span>Download CSV Report</span>
+      </a>
+      {% endif %}
+    </div>
+
+    <div class="card-body p-0">
+      {% set headers = report_data.headers if report_data is mapping else (report_data[0].keys()|list if report_data|length > 0 else []) %}
+      {% set rows = report_data.rows if report_data is mapping else report_data %}
+      {% if rows|length > 0 %}
+      <div class="table-responsive" style="max-height: 650px; overflow-y: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 52px;">#</th>
+              {% for header in headers %}
+                <th>{{ header if report_data is mapping else header|replace('_', ' ')|title }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              <td class="text-muted">{{ loop.index }}</td>
+              {% for header in headers %}
+                {% set col_key = header|lower|replace(' ', '_') %}
+                {% set cell_val = row[loop.index0] if row is sequence and row is not string else row[header] %}
+                <td>
+                  {% if col_key in ['risk_level', 'risk'] %}
+                    {% if cell_val == 'High' %}
+                      <span class="badge badge-danger"><i data-lucide="alert-triangle"></i> High</span>
+                    {% elif cell_val == 'Medium' %}
+                      <span class="badge badge-warning"><i data-lucide="bell"></i> Medium</span>
+                    {% elif cell_val == 'Low' %}
+                      <span class="badge badge-success"><i data-lucide="check-circle-2"></i> Low</span>
+                    {% else %}
+                      <span class="badge badge-secondary">{{ cell_val }}</span>
+                    {% endif %}
+                  {% elif col_key in ['status', 'abandono_hash'] %}
+                    {% if cell_val in ['Dropout', 'A'] %}
+                      <span class="badge badge-danger">{{ 'Dropout (A)' if cell_val == 'A' else cell_val }}</span>
+                    {% elif cell_val in ['Active', 'Non-Dropout', 'B'] %}
+                      <span class="badge badge-success">{{ 'Non-Dropout (B)' if cell_val == 'B' else cell_val }}</span>
+                    {% else %}
+                      {{ cell_val }}
+                    {% endif %}
+                  {% elif 'rate' in col_key or 'pct' in col_key or 'probability' in col_key or 'prob' in col_key %}
+                    {% if cell_val is number %}
+                      {% set rate_num = (cell_val * 100) if (cell_val <= 1.0 and cell_val > 0) else cell_val %}
+                      <span style="font-weight: 600; color: var(--text-primary);">{{ "%.2f"|format(rate_num) }}%</span>
+                    {% else %}
+                      <span style="font-weight: 600; color: var(--text-primary);">{{ cell_val }}</span>
+                    {% endif %}
+                  {% elif cell_val is number and not (col_key in ['id', 'student_id', 'year', 'admission_year', 'semester']) %}
+                    {% if cell_val is integer %}
+                      {{ cell_val }}
+                    {% else %}
+                      {{ "%.2f"|format(cell_val) }}
+                    {% endif %}
+                  {% else %}
+                    {{ cell_val if cell_val is not none else '—' }}
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <i data-lucide="folder-open" class="icon-lg"></i>
+        </div>
+        <h4>No Records Found</h4>
+        <p>There are currently no rows matching the criteria for this report.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% elif report_type is none %}
+  <div class="card mb-0">
+    <div class="card-body empty-state">
+      <div class="empty-state-icon accent">
+        <i data-lucide="file-bar-chart-2" class="icon-lg"></i>
+      </div>
+      <h3>Ready to Generate Analytical Reports</h3>
+      <p>Select a report type above to query the database, calculate aggregate metrics, and download CSV export files.</p>
+      <span class="badge badge-accent">Click any of the 5 report cards above</span>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

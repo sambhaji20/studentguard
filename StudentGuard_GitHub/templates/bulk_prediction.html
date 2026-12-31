@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Prediction — StudentGuard{% endblock %}
+{% block page_title %}Bulk Prediction{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <div class="page-header">
+    <div>
+      <h1>Bulk Student Risk Prediction</h1>
+      <p>Upload a cohort CSV or Excel dataset to evaluate dropout risk across multiple students simultaneously.</p>
+    </div>
+  </div>
+
+  <!-- Error Alerts -->
+  {% if errors %}
+  <div class="alert alert-danger" role="alert">
+    <i data-lucide="alert-circle" class="icon-lg"></i>
+    <div>
+      <strong style="color: #FECACA; display: block; margin-bottom: 6px;">Please correct the following errors:</strong>
+      <ul style="margin: 0; padding-left: 18px; line-height: 1.6;">
+        {% for error in errors %}
+        <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Upload Section Card -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="file-spreadsheet"></i>
+        <span>Upload Student Cohort Data</span>
+      </div>
+      <span class="badge badge-info">CSV / Excel</span>
+    </div>
+
+    <div class="card-body">
+      <form action="{{ url_for('bulk_predict') }}" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="csv_file">Select CSV or Excel File</label>
+          <div class="upload-zone" id="drop-zone">
+            <div class="upload-zone-icon">
+              <i data-lucide="upload-cloud" class="icon-lg"></i>
+            </div>
+            <input type="file" name="file" id="csv_file" accept=".csv,.xlsx,.xls,.xlsm" required style="max-width: 360px; margin: 0 auto 10px; display: block;">
+            <p class="form-text" style="margin: 0;">Supports CSV and Excel files (.csv, .xlsx, .xls, .xlsm) up to 50MB</p>
+          </div>
+        </div>
+
+        <div class="alert alert-info mb-3">
+          <i data-lucide="info"></i>
+          <div>
+            <strong style="color: var(--text-primary); display: block; margin-bottom: 4px;">File Structure Guidelines</strong>
+            <div style="font-size: 0.85rem; line-height: 1.55;">
+              The uploaded file should contain student academic and demographic features required by the trained model (credit enrolments, completions, attendance, and academic terms).<br>
+              Optional identifier column: <code>student_id</code> or <code>dni_hash</code>.
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-1 items-center">
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="sparkles" class="icon-sm"></i>
+            <span>Upload &amp; Run Prediction</span>
+          </button>
+          <button type="reset" class="btn btn-secondary">
+            <i data-lucide="rotate-ccw" class="icon-sm"></i>
+            <span>Clear Selection</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Results Section -->
+  {% if results %}
+  {% set total_count = summary.total if summary is defined and summary else results|length %}
+  {% set high_risk_count = summary.high if summary is defined and summary else (results|selectattr('risk_level', 'equalto', 'High')|list|length) %}
+  {% set med_risk_count = summary.medium if summary is defined and summary else (results|selectattr('risk_level', 'equalto', 'Medium')|list|length) %}
+  {% set low_risk_count = summary.low if summary is defined and summary else (results|selectattr('risk_level', 'equalto', 'Low')|list|length) %}
+
+  <div class="stat-grid">
+    <div class="stat-card accent">
+      <div class="stat-info">
+        <span class="stat-label">Total Processed</span>
+        <span class="stat-value">{{ total_count }}</span>
+        <span class="stat-meta">Evaluated records</span>
+      </div>
+      <div class="stat-icon"><i data-lucide="users"></i></div>
+    </div>
+
+    <div class="stat-card danger">
+      <div class="stat-info">
+        <span class="stat-label">High Risk Students</span>
+        <span class="stat-value">{{ high_risk_count }}</span>
+        <span class="stat-meta">{% if total_count > 0 %}{{ "%.1f"|format((high_risk_count / total_count) * 100) }}% of cohort{% else %}0%{% endif %}</span>
+      </div>
+      <div class="stat-icon"><i data-lucide="alert-triangle"></i></div>
+    </div>
+
+    <div class="stat-card warning">
+      <div class="stat-info">
+        <span class="stat-label">Medium Risk Students</span>
+        <span class="stat-value">{{ med_risk_count }}</span>
+        <span class="stat-meta">{% if total_count > 0 %}{{ "%.1f"|format((med_risk_count / total_count) * 100) }}% of cohort{% else %}0%{% endif %}</span>
+      </div>
+      <div class="stat-icon"><i data-lucide="bell"></i></div>
+    </div>
+
+    <div class="stat-card success">
+      <div class="stat-info">
+        <span class="stat-label">Low Risk Students</span>
+        <span class="stat-value">{{ low_risk_count }}</span>
+        <span class="stat-meta">{% if total_count > 0 %}{{ "%.1f"|format((low_risk_count / total_count) * 100) }}% of cohort{% else %}0%{% endif %}</span>
+      </div>
+      <div class="stat-icon"><i data-lucide="check-circle-2"></i></div>
+    </div>
+  </div>
+
+  <!-- Results Table Card -->
+  <div class="card mb-0">
+    <div class="card-header">
+      <div>
+        <div class="card-header-title">
+          <i data-lucide="list-checks"></i>
+          <span>Prediction Results</span>
+        </div>
+        <div class="card-subtitle">
+          {% if summary is defined and summary and summary.truncated %}
+            Showing first {{ summary.displayed }} of {{ summary.total }} records — download CSV for all results.
+          {% else %}
+            Detailed inference results for each processed student record
+          {% endif %}
+        </div>
+      </div>
+
+      {% if download_file %}
+      <a href="/outputs/{{ download_file }}" class="btn btn-success btn-sm" download>
+        <i data-lucide="download" class="icon-xs"></i>
+        <span>Download CSV Results</span>
+      </a>
+      {% endif %}
+    </div>
+
+    <div class="card-body p-0">
+      <div class="table-responsive" style="max-height: 620px; overflow-y: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 56px;">#</th>
+              <th>Student ID / Hash</th>
+              <th>Predicted Class</th>
+              <th>Class Label</th>
+              <th>Dropout Probability</th>
+              <th>Non-Dropout Prob</th>
+              <th>Risk Level</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+            {% set is_high = (r.risk_level == 'High') %}
+            <tr {% if is_high %}class="row-high-risk"{% endif %}>
+              <td class="text-muted">{{ loop.index }}</td>
+              <td class="mono" style="font-weight: 600; color: var(--text-primary);">
+                {{ r.student_id or r.index or ('Student #' ~ loop.index) }}
+              </td>
+              <td>
+                <span style="font-weight: 600; color: {% if r.predicted_class == 'A' %}var(--danger){% else %}var(--success){% endif %};">
+                  Class {{ r.predicted_class }}
+                </span>
+              </td>
+              <td>{{ r.class_label }}</td>
+              <td>
+                {% set drop_pct = (r.dropout_probability * 100) if (r.dropout_probability <= 1.0) else r.dropout_probability %}
+                <div class="flex items-center gap-1" style="min-width: 150px;">
+                  <div class="progress-track">
+                    <div class="progress-fill {% if drop_pct >= 70 %}progress-fill-danger{% elif drop_pct >= 40 %}progress-fill-warning{% else %}progress-fill-success{% endif %}" style="width: {{ drop_pct|round(1) }}%;"></div>
+                  </div>
+                  <span style="font-weight: 600; color: var(--text-primary); min-width: 44px; text-align: right;">{{ "%.1f"|format(drop_pct) }}%</span>
+                </div>
+              </td>
+              <td class="text-muted">
+                {% set non_drop_pct = (r.non_dropout_probability * 100) if (r.non_dropout_probability <= 1.0) else r.non_dropout_probability %}
+                {{ "%.1f"|format(non_drop_pct) }}%
+              </td>
+              <td>
+                {% if r.risk_level == 'High' %}
+                <span class="badge badge-danger"><i data-lucide="alert-triangle"></i> High Risk</span>
+                {% elif r.risk_level == 'Medium' %}
+                <span class="badge badge-warning"><i data-lucide="bell"></i> Medium Risk</span>
+                {% else %}
+                <span class="badge badge-success"><i data-lucide="check-circle-2"></i> Low Risk</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <!-- Empty State -->
+  <div class="card mb-0">
+    <div class="card-body empty-state">
+      <div class="empty-state-icon accent">
+        <i data-lucide="layers" class="icon-lg"></i>
+      </div>
+      <h3>No Batch Predictions Run Yet</h3>
+      <p>Upload a CSV or Excel file above to run batch dropout classification across your student cohort. Risk tiers and enriched exports will appear here.</p>
+      <div class="flex-center flex-wrap gap-2 text-muted" style="font-size: 0.83rem;">
+        <span class="flex items-center gap-1"><i data-lucide="check" class="icon-xs text-accent"></i> Instant risk classification</span>
+        <span class="flex items-center gap-1"><i data-lucide="check" class="icon-xs text-accent"></i> Downloadable CSV export</span>
+        <span class="flex items-center gap-1"><i data-lucide="check" class="icon-xs text-accent"></i> Priority highlighting</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

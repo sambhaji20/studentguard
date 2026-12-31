@@ -1,0 +1,437 @@
+{% extends "base.html" %}
+
+{% block page_title %}Student Profile{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <!-- Back Navigation -->
+  <div class="mb-2">
+    <a href="/students" class="btn btn-secondary btn-sm">
+      <i data-lucide="arrow-left" class="icon-sm"></i>
+      <span>Back to Students</span>
+    </a>
+  </div>
+
+  <!-- Student Header Summary -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="flex items-center gap-2" style="flex-wrap: wrap;">
+        <div class="avatar-badge">
+          {{ student.name[:1]|upper if student.name else 'S' }}
+        </div>
+        <div>
+          <h2 style="margin: 0; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; color: var(--text-primary);">{{ student.name }}</h2>
+          <div class="flex items-center gap-1 text-muted" style="margin-top: 4px; font-size: 0.83rem; flex-wrap: wrap;">
+            <span class="mono" style="color: var(--accent-light);">{{ student.student_id }}</span>
+            <span>·</span>
+            <span>{{ student.course or 'Course Not Set' }}</span>
+            <span>·</span>
+            <span>{{ student.department or 'Department Not Set' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 flex-wrap">
+        {% set st = student.status|lower if student.status else 'active' %}
+        {% if st == 'active' %}
+        <span class="badge badge-success">
+          <i data-lucide="check-circle-2"></i> Active
+        </span>
+        {% elif st == 'dropout' or st == 'dropped' %}
+        <span class="badge badge-danger">
+          <i data-lucide="alert-circle"></i> Dropout
+        </span>
+        {% elif st == 'graduated' %}
+        <span class="badge badge-accent">
+          <i data-lucide="graduation-cap"></i> Graduated
+        </span>
+        {% else %}
+        <span class="badge badge-secondary">{{ student.status }}</span>
+        {% endif %}
+
+        <button type="button" class="btn btn-outline btn-sm" id="toggleEditBtn" onclick="toggleEditStudentForm()">
+          <i data-lucide="pencil" class="icon-xs"></i>
+          <span>Edit Profile</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="grid-3">
+        <div class="info-tile featured">
+          <div class="info-tile-label">Student ID</div>
+          <div class="info-tile-value mono">{{ student.student_id }}</div>
+        </div>
+
+        <div class="info-tile featured">
+          <div class="info-tile-label">Full Name</div>
+          <div class="info-tile-value">{{ student.name }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Gender</div>
+          <div class="info-tile-value">{{ student.gender or 'Not Specified' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Date of Birth</div>
+          <div class="info-tile-value">{{ student.dob or 'Not Specified' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Department</div>
+          <div class="info-tile-value">{{ student.department or 'Not Assigned' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Course / Program</div>
+          <div class="info-tile-value">{{ student.course or 'Not Assigned' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Admission Year</div>
+          <div class="info-tile-value tabular">{{ student.admission_year or 'Not Set' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Current Semester</div>
+          <div class="info-tile-value tabular">Semester {{ student.semester or 'N/A' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Email Address</div>
+          <div class="info-tile-value">{{ student.email or 'Not Provided' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Phone Number</div>
+          <div class="info-tile-value tabular">{{ student.phone or 'Not Provided' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Status</div>
+          <div class="info-tile-value">{{ student.status or 'Active' }}</div>
+        </div>
+
+        <div class="info-tile">
+          <div class="info-tile-label">Registration Date</div>
+          <div class="info-tile-value tabular">{{ student.created_at or '—' }}</div>
+        </div>
+      </div>
+
+      <!-- Collapsible Edit Form -->
+      <div id="editStudentSection" class="subpanel mt-3" style="display: none;">
+        <div class="flex-between mb-2">
+          <h4 class="section-title" style="font-size: 1rem;">
+            <i data-lucide="user-cog"></i>
+            <span>Edit Student Information</span>
+          </h4>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEditStudentForm()">Cancel</button>
+        </div>
+
+        <form method="POST" action="/students/{{ student.id }}/edit">
+          <div class="grid-2">
+            <div class="form-group mb-0">
+              <label for="edit_student_id">Student ID *</label>
+              <input type="text" id="edit_student_id" name="student_id" class="form-control" value="{{ student.student_id }}" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_name">Full Name *</label>
+              <input type="text" id="edit_name" name="name" class="form-control" value="{{ student.name }}" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_gender">Gender</label>
+              <select id="edit_gender" name="gender" class="form-control">
+                <option value="">Select Gender</option>
+                <option value="Male" {% if student.gender == 'Male' %}selected{% endif %}>Male</option>
+                <option value="Female" {% if student.gender == 'Female' %}selected{% endif %}>Female</option>
+                <option value="Other" {% if student.gender == 'Other' %}selected{% endif %}>Other</option>
+              </select>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_dob">Date of Birth</label>
+              <input type="date" id="edit_dob" name="dob" class="form-control" value="{{ student.dob or '' }}">
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_department">Department</label>
+              <input type="text" id="edit_department" name="department" class="form-control" value="{{ student.department or '' }}" placeholder="e.g. Computer Science">
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_course">Course</label>
+              <input type="text" id="edit_course" name="course" class="form-control" value="{{ student.course or '' }}" placeholder="e.g. B.Tech">
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_admission_year">Admission Year</label>
+              <input type="number" id="edit_admission_year" name="admission_year" class="form-control" value="{{ student.admission_year or '' }}" placeholder="e.g. 2023">
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_semester">Semester</label>
+              <input type="number" id="edit_semester" name="semester" class="form-control" min="1" max="12" value="{{ student.semester or '' }}" placeholder="1-8">
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_email">Email Address</label>
+              <input type="email" id="edit_email" name="email" class="form-control" value="{{ student.email or '' }}" placeholder="student@example.com">
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_phone">Phone Number</label>
+              <input type="tel" id="edit_phone" name="phone" class="form-control" value="{{ student.phone or '' }}" placeholder="+91 9876543210">
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="edit_status">Status</label>
+              <select id="edit_status" name="status" class="form-control">
+                <option value="Active" {% if student.status == 'Active' %}selected{% endif %}>Active</option>
+                <option value="Dropout" {% if student.status == 'Dropout' %}selected{% endif %}>Dropout</option>
+                <option value="Graduated" {% if student.status == 'Graduated' %}selected{% endif %}>Graduated</option>
+                <option value="Suspended" {% if student.status == 'Suspended' %}selected{% endif %}>Suspended</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex gap-1 mt-3">
+            <button type="submit" class="btn btn-primary">
+              <i data-lucide="save" class="icon-sm"></i>
+              <span>Save Changes</span>
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="toggleEditStudentForm()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Academic Records Section -->
+  <div class="card mb-3">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="graduation-cap"></i>
+        <span>Academic Records</span>
+      </div>
+      <span class="badge badge-accent">{{ records|length if records else 0 }} Semesters</span>
+    </div>
+
+    <div class="card-body">
+      {% if records and records|length > 0 %}
+      <div class="table-responsive mb-3">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Semester</th>
+              <th>Attendance %</th>
+              <th>Marks</th>
+              <th>Credits (Enrolled / Completed)</th>
+              <th>Backlogs</th>
+              <th>Subjects</th>
+              <th>Fee Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for record in records %}
+            <tr>
+              <td style="font-weight: 600; color: var(--text-primary);">Semester {{ record.semester }}</td>
+              <td>
+                {% if record.attendance is not none %}
+                  {% if record.attendance >= 75 %}
+                  <span class="text-success" style="font-weight: 600;">{{ record.attendance }}%</span>
+                  {% elif record.attendance >= 60 %}
+                  <span class="text-warning" style="font-weight: 600;">{{ record.attendance }}%</span>
+                  {% else %}
+                  <span class="text-danger" style="font-weight: 600;">{{ record.attendance }}%</span>
+                  {% endif %}
+                {% else %}—{% endif %}
+              </td>
+              <td style="font-weight: 500; color: var(--text-primary);">{{ record.marks if record.marks is not none else '—' }}</td>
+              <td>{{ record.credits_enrolled or 0 }} / {{ record.credits_completed or 0 }}</td>
+              <td>
+                {% if record.backlogs and record.backlogs > 0 %}
+                <span class="badge badge-danger">{{ record.backlogs }}</span>
+                {% else %}
+                <span class="badge badge-success">0</span>
+                {% endif %}
+              </td>
+              <td class="text-muted">{{ record.subjects or '—' }}</td>
+              <td>
+                {% set fs = record.fee_status|lower if record.fee_status else 'paid' %}
+                {% if fs == 'paid' %}
+                <span class="badge badge-success">Paid</span>
+                {% elif fs == 'partial' %}
+                <span class="badge badge-warning">Partial</span>
+                {% else %}
+                <span class="badge badge-danger">Unpaid</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="subpanel text-center mb-3 text-muted">
+        <i data-lucide="book-open" class="icon-lg" style="margin-bottom: 8px; opacity: 0.6;"></i>
+        <p style="margin: 0; font-size: 0.88rem;">No academic records recorded yet for this student. Use the form below to add semester records.</p>
+      </div>
+      {% endif %}
+
+      <div class="subpanel">
+        <h4 class="section-title mb-2" style="font-size: 0.98rem;">
+          <i data-lucide="plus-circle"></i>
+          <span>Add New Academic Record</span>
+        </h4>
+
+        <form method="POST" action="/students/{{ student.id }}/academic">
+          <div class="grid-auto">
+            <div class="form-group mb-0">
+              <label for="sem_semester">Semester *</label>
+              <input type="number" id="sem_semester" name="semester" class="form-control" min="1" max="12" placeholder="e.g. 1" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="sem_attendance">Attendance % (0-100) *</label>
+              <input type="number" id="sem_attendance" name="attendance" class="form-control" min="0" max="100" step="0.1" placeholder="e.g. 85.5" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="sem_marks">Marks (0-100) *</label>
+              <input type="number" id="sem_marks" name="marks" class="form-control" min="0" max="100" step="0.1" placeholder="e.g. 72.0" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="sem_credits_enrolled">Credits Enrolled *</label>
+              <input type="number" id="sem_credits_enrolled" name="credits_enrolled" class="form-control" min="0" step="0.5" placeholder="e.g. 30.0" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="sem_credits_completed">Credits Completed *</label>
+              <input type="number" id="sem_credits_completed" name="credits_completed" class="form-control" min="0" step="0.5" placeholder="e.g. 27.0" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="sem_backlogs">Backlogs *</label>
+              <input type="number" id="sem_backlogs" name="backlogs" class="form-control" min="0" value="0" required>
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="sem_fee_status">Fee Status *</label>
+              <select id="sem_fee_status" name="fee_status" class="form-control">
+                <option value="Paid">Paid</option>
+                <option value="Unpaid">Unpaid</option>
+                <option value="Partial">Partial</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group mt-2">
+            <label for="sem_subjects">Subjects Enrolled</label>
+            <input type="text" id="sem_subjects" name="subjects" class="form-control" placeholder="e.g. CS101, MA102, PH101, Data Structures">
+          </div>
+
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="plus" class="icon-sm"></i>
+            <span>Add Academic Record</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prediction History Section -->
+  <div class="card mb-0">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="activity"></i>
+        <span>ML Dropout Risk Prediction History</span>
+      </div>
+      <a href="/predict" class="btn btn-primary btn-sm">
+        <i data-lucide="sparkles" class="icon-xs"></i>
+        <span>New Prediction</span>
+      </a>
+    </div>
+
+    <div class="card-body p-0">
+      {% if predictions and predictions|length > 0 %}
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Predicted Class</th>
+              <th>Dropout Prob</th>
+              <th>Non-Dropout Prob</th>
+              <th>Risk Level</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pred in predictions %}
+            <tr>
+              <td class="text-muted">{{ pred.created_at }}</td>
+              <td style="font-weight: 600;">
+                {% if pred.predicted_class == 'A' or pred.predicted_class|lower == 'dropout' %}
+                <span class="text-danger">Class A (Dropout)</span>
+                {% else %}
+                <span class="text-success">Class B (Non-Dropout)</span>
+                {% endif %}
+              </td>
+              <td class="text-danger" style="font-weight: 600;">
+                {{ "%.1f"|format(pred.dropout_prob * 100) if pred.dropout_prob is not none else '—' }}%
+              </td>
+              <td class="text-success" style="font-weight: 600;">
+                {{ "%.1f"|format(pred.non_dropout_prob * 100) if pred.non_dropout_prob is not none else '—' }}%
+              </td>
+              <td>
+                {% set rk = pred.risk_level|lower if pred.risk_level else 'low' %}
+                {% if rk == 'high' %}
+                <span class="badge badge-danger"><i data-lucide="alert-triangle"></i> High Risk</span>
+                {% elif rk == 'medium' %}
+                <span class="badge badge-warning"><i data-lucide="alert-circle"></i> Medium Risk</span>
+                {% else %}
+                <span class="badge badge-success"><i data-lucide="shield-check"></i> Low Risk</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon accent">
+          <i data-lucide="pie-chart" class="icon-lg"></i>
+        </div>
+        <h5>No predictions yet</h5>
+        <p>This student has not been evaluated by the dropout prediction engine yet.</p>
+        <a href="/predict" class="btn btn-primary btn-sm">
+          <i data-lucide="sparkles" class="icon-xs"></i>
+          <span>Run Prediction</span>
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleEditStudentForm() {
+  var formSection = document.getElementById('editStudentSection');
+  var btn = document.getElementById('toggleEditBtn');
+  if (formSection.style.display === 'none' || formSection.style.display === '') {
+    formSection.style.display = 'block';
+    btn.innerHTML = '<i data-lucide="x" class="icon-xs"></i><span>Close Edit</span>';
+    if (window.lucide) lucide.createIcons();
+    formSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else {
+    formSection.style.display = 'none';
+    btn.innerHTML = '<i data-lucide="pencil" class="icon-xs"></i><span>Edit Profile</span>';
+    if (window.lucide) lucide.createIcons();
+  }
+}
+</script>
+{% endblock %}

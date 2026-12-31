@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — StudentGuard{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+{% set total_val = (stats.total_students if stats and stats.total_students is defined else 0) %}
+{% set active_val = (stats.active_students if stats and stats.active_students is defined else 0) %}
+{% set dropout_val = (stats.dropout_students if stats and stats.dropout_students is defined else 0) %}
+{% set dropout_rate_num = (stats.dropout_rate|string|replace('%','')|float) if (stats and stats.dropout_rate is defined) else 0.0 %}
+{% set retention_pct = (100 - dropout_rate_num)|round(1) if total_val > 0 else 0.0 %}
+
+<!-- Shared SVG Gradient Defs for Circular Ring & Sparkline -->
+<svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+  <defs>
+    <linearGradient id="sgOrangeRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDBA74" />
+      <stop offset="55%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+    <linearGradient id="sgSparkArea" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="rgba(249, 115, 22, 0.30)" />
+      <stop offset="100%" stop-color="rgba(249, 115, 22, 0.00)" />
+    </linearGradient>
+  </defs>
+</svg>
+
+<!-- Overview Header -->
+<div class="page-header">
+  <div>
+    <h2>Student Overview</h2>
+    <p>Real-time retention snapshot, early-warning risk signals, and cohort insights.</p>
+  </div>
+  <a href="{{ url_for('predict') }}" class="btn btn-primary btn-sm">
+    <i data-lucide="plus" class="icon-xs"></i>
+    <span>New Prediction</span>
+  </a>
+</div>
+
+<!-- Reference-Inspired 3-Column Bento Row -->
+<div class="bento-grid-3">
+  <!-- Bento 1: Total Students + Animated Sparkline -->
+  <div class="bento-card motion-reveal">
+    <div class="bento-head">
+      <div>
+        <div class="bento-label">Total Students</div>
+        <div class="bento-value" data-countup="{{ total_val }}">{{ total_val }}</div>
+      </div>
+      <span class="bento-icon-pill"><i data-lucide="users" class="icon-sm"></i></span>
+    </div>
+    <div class="bento-visual">
+      <svg class="sparkline-svg" viewBox="0 0 260 76" preserveAspectRatio="none" aria-hidden="true">
+        <path class="sparkline-area" fill="url(#sgSparkArea)" d="M0,58 C24,52 38,38 62,42 C86,46 102,24 128,30 C154,36 172,14 202,20 C226,25 242,8 260,10 L260,76 L0,76 Z"></path>
+        <path class="sparkline-path" d="M0,58 C24,52 38,38 62,42 C86,46 102,24 128,30 C154,36 172,14 202,20 C226,25 242,8 260,10"></path>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Bento 2: Active Students + Animated Mini Bar Cluster -->
+  <div class="bento-card motion-reveal">
+    <div class="bento-head">
+      <div>
+        <div class="bento-label">Active Students</div>
+        <div class="bento-value" data-countup="{{ active_val }}">{{ active_val }}</div>
+      </div>
+      <span class="bento-icon-pill"><i data-lucide="user-check" class="icon-sm"></i></span>
+    </div>
+    <div class="bento-visual">
+      <div class="mini-bars" aria-hidden="true">
+        <div class="mini-bar" style="height: 38%;"></div>
+        <div class="mini-bar" style="height: 54%;"></div>
+        <div class="mini-bar" style="height: 44%;"></div>
+        <div class="mini-bar accent" style="height: 82%;"></div>
+        <div class="mini-bar" style="height: 64%;"></div>
+        <div class="mini-bar accent" style="height: 92%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bento 3: Retention Rate + Animated SVG Circular Ring -->
+  <div class="bento-card motion-reveal">
+    <div class="bento-head">
+      <div>
+        <div class="bento-label">Retention Health</div>
+        <div class="bento-value" data-countup="{{ retention_pct }}" data-decimals="1" data-suffix="%">{{ retention_pct }}%</div>
+      </div>
+      <span class="bento-icon-pill"><i data-lucide="shield-check" class="icon-sm"></i></span>
+    </div>
+    <div class="bento-visual" style="height: auto; margin-top: 10px;">
+      <div class="ring-wrap">
+        <div class="ring-box">
+          <svg class="ring-svg" viewBox="0 0 96 96" aria-hidden="true">
+            <circle class="ring-track" cx="48" cy="48" r="40"></circle>
+            <circle class="ring-progress" cx="48" cy="48" r="40" data-ring-pct="{{ retention_pct }}"></circle>
+          </svg>
+          <div class="ring-center">{{ retention_pct|round(0)|int }}%</div>
+        </div>
+        <div class="ring-legend">
+          <div class="ring-legend-row">
+            <span class="legend-dot" style="background: #F97316;"></span>
+            <span>Retained: <strong class="tabular">{{ retention_pct }}%</strong></span>
+          </div>
+          <div class="ring-legend-row">
+            <span class="legend-dot" style="background: #F87171;"></span>
+            <span>Dropout: <strong class="tabular">{{ dropout_val }}</strong> ({{ dropout_rate_num|round(1) }}%)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Retention Milestone Track (Matching Reference Horizontal Progress Card) -->
+<div class="card mb-3 motion-reveal">
+  <div class="card-header">
+    <div>
+      <div class="card-header-title">
+        <i data-lucide="gauge"></i>
+        <span>Cohort Retention Index</span>
+      </div>
+      <div class="card-subtitle">Active students relative to total tracked enrolment — {{ dropout_val }} dropout records flagged</div>
+    </div>
+    <span class="badge badge-accent tabular">{{ retention_pct }}% Active</span>
+  </div>
+  <div class="card-body" style="padding-top: 18px; padding-bottom: 18px;">
+    <div class="milestone-track-wrap">
+      <div class="milestone-track">
+        <div class="milestone-fill" data-fill-pct="{{ retention_pct }}"></div>
+      </div>
+      <div class="milestone-labels">
+        <span>0%</span>
+        <span>25%</span>
+        <span>50%</span>
+        <span>75%</span>
+        <span>100%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Access Glass Tiles (Matching Reference Quick Access) -->
+<div class="quick-grid mb-3 motion-reveal">
+  <a href="{{ url_for('predict') }}" class="quick-tile">
+    <i data-lucide="activity"></i>
+    <span>Predict Risk</span>
+  </a>
+  <a href="{{ url_for('bulk_predict') }}" class="quick-tile">
+    <i data-lucide="upload-cloud"></i>
+    <span>Bulk Upload</span>
+  </a>
+  <a href="{{ url_for('reports') }}" class="quick-tile">
+    <i data-lucide="file-bar-chart-2"></i>
+    <span>Reports</span>
+  </a>
+  <a href="{{ url_for('comparison') }}" class="quick-tile">
+    <i data-lucide="scale"></i>
+    <span>Class A vs B</span>
+  </a>
+</div>
+
+<!-- Charts Section -->
+<div class="grid-2 mb-3">
+  <div class="card mb-0 motion-reveal">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="bar-chart-3"></i>
+        <span>Department-Wise Enrolment</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-container">
+        <canvas id="deptChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-0 motion-reveal">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="trending-up"></i>
+        <span>Year-Wise Dropout Rate Trend</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-container">
+        <canvas id="yearChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Activity Feeds Section (Reference Recent Activity + Pending Tasks style) -->
+<div class="grid-2 mb-3">
+  <!-- Recent Students -->
+  <div class="card mb-0 motion-reveal">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="clock"></i>
+        <span>Recent Students</span>
+      </div>
+      <a href="{{ url_for('students') }}" class="btn btn-outline-primary btn-sm">
+        <span>View All</span>
+        <i data-lucide="arrow-right" class="icon-xs"></i>
+      </a>
+    </div>
+    <div class="card-body">
+      {% if recent_students and recent_students|length > 0 %}
+      <div class="activity-list">
+        {% for student in recent_students %}
+        <a href="{% if student.id is defined %}{{ url_for('students') }}/{{ student.id }}{% else %}{{ url_for('students') }}{% endif %}" class="activity-item">
+          <div class="activity-left">
+            <span class="activity-badge-icon accent">
+              <i data-lucide="user" class="icon-sm"></i>
+            </span>
+            <div style="min-width: 0;">
+              <div class="activity-title">{{ student.name }} <span class="mono text-muted" style="font-weight: 400; font-size: 0.78rem;">· {{ student.student_id }}</span></div>
+              <div class="activity-sub">{{ student.department if student.department else 'Department N/A' }} · {{ student.admission_year if student.admission_year else (student.year if student.year else '—') }}</div>
+            </div>
+          </div>
+          {% if student.status == 'Active' %}
+            <span class="badge badge-success">Active</span>
+          {% elif student.status == 'Dropout' %}
+            <span class="badge badge-danger">Dropout</span>
+          {% else %}
+            <span class="badge badge-info">{{ student.status if student.status else 'Active' }}</span>
+          {% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-center text-muted" style="padding: 20px 0; margin: 0;">No recent student records available.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- High-Risk Students -->
+  <div class="card mb-0 motion-reveal">
+    <div class="card-header">
+      <div class="card-header-title">
+        <i data-lucide="shield-alert"></i>
+        <span>High-Risk Priority</span>
+      </div>
+      <a href="{{ url_for('reports', type='high_risk') }}" class="btn btn-danger btn-sm">
+        <span>Inspect</span>
+        <i data-lucide="arrow-up-right" class="icon-xs"></i>
+      </a>
+    </div>
+    <div class="card-body">
+      {% if high_risk and high_risk|length > 0 %}
+      <div class="activity-list">
+        {% for item in high_risk %}
+        <div class="activity-item">
+          <div class="activity-left">
+            <span class="activity-badge-icon danger">
+              <i data-lucide="alert-triangle" class="icon-sm"></i>
+            </span>
+            <div style="min-width: 0;">
+              <div class="activity-title mono">{{ item.student_id }}</div>
+              <div class="activity-sub">{{ item.created_at if item.created_at is defined else (item.date if item.date is defined else '—') }}</div>
+            </div>
+          </div>
+          <span class="badge badge-danger tabular">
+            {% if item.dropout_prob is defined and item.dropout_prob is number %}
+              {% set prob_pct = item.dropout_prob * 100 if item.dropout_prob <= 1 else item.dropout_prob %}
+              {{ "%.1f"|format(prob_pct) }}%
+            {% elif item.dropout_probability is defined and item.dropout_probability is number %}
+              {% set prob_pct = item.dropout_probability * 100 if item.dropout_probability <= 1 else item.dropout_probability %}
+              {{ "%.1f"|format(prob_pct) }}%
+            {% else %}
+              High Risk
+            {% endif %}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-center text-muted" style="padding: 20px 0; margin: 0;">No high-risk students flagged at this time.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Prototype Dataset Disclaimer -->
+<div class="disclaimer mb-0 motion-reveal">
+  <i data-lucide="alert-triangle"></i>
+  <div>
+    <strong>Dataset Disclaimer:</strong> This application uses a prototype dataset from a Spanish university (hashed/anonymized). It is intended for demonstration purposes only and has NOT been validated for Indian college students or any specific institution.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const deptData = {{ dept_stats|tojson if dept_stats else '[]' }};
+    if (deptData && deptData.length > 0) {
+      const deptLabels = deptData.map(d => d.department || 'Unknown');
+      const deptCounts = deptData.map(d => Number(d.total || 0));
+      createBarChart('deptChart', deptLabels, deptCounts, 'Total Students', '#F97316');
+    } else {
+      createBarChart('deptChart', ['No Department Data'], [0], 'Students', '#52525B');
+    }
+
+    const yearData = {{ year_stats|tojson if year_stats else '[]' }};
+    if (yearData && yearData.length > 0) {
+      const yearLabels = yearData.map(y => String(y.year || ''));
+      const yearRates = yearData.map(y => {
+        if (typeof y.rate === 'number') return Number(y.rate.toFixed(1));
+        if (y.rate) return Number(parseFloat(y.rate).toFixed(1));
+        if (y.total && y.total > 0 && typeof y.dropout === 'number') {
+          return Number(((y.dropout / y.total) * 100).toFixed(1));
+        }
+        return 0;
+      });
+      createLineChart('yearChart', yearLabels, yearRates, 'Dropout Rate (%)', '#F97316');
+    } else {
+      createLineChart('yearChart', ['No Yearly Data'], [0], 'Dropout Rate (%)', '#52525B');
+    }
+  });
+</script>
+{% endblock %}
